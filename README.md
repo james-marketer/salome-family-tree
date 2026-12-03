@@ -3,7 +3,7 @@
 An interactive family tree for the descendants of **Salome Esuerte & Cayetano Badinas**: one oak, four roots, 512 people across 6 generations. Built from "SALOME ESUERTE FAMILY TREE-EDITED.pptx".
 
 - Tap a family root (Natividad, Balbina, Margarito, Remedios) and it grows its sons and daughters. Tap another family and the first one pulls back up while the new one roots down.
-- Tap anyone with children to grow their branch. Tap the number badge's person again to fold it.
+- Tap anyone with children to grow their branch (the little number is how many children). Tap them again to fold it back.
 - **See the whole family tree** zooms out to a fan of every root. Scroll or pinch to zoom in and read names.
 - Search for anyone, drag to pan, `Esc` goes back.
 
