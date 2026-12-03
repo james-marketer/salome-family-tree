@@ -153,7 +153,7 @@ Salome Esuerte | Cayetano Badinas
         Justine Burgos
       James Mina Jamero
     Anastacio Jr. Badinas Mina | Lilia G. Mina
-      James Lloyd Mina
+      James Lloyd Mina | Princess Sheera Mina
       Louie Mina | Trisha Mina
     Nenita Mina Bauszus | George Hans Bauszus
       Jean Lorraine Bauszus | Ivan Clint Moya
