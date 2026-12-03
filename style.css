@@ -76,3 +76,26 @@ h1{margin:2px 0 0;font:700 clamp(1.7rem,5.4vw,3.2rem) "Fraunces",Georgia,serif;c
   .btn{padding:9px 12px;font-size:.85rem}
 }
 @media (prefers-reduced-motion:reduce){.card{animation:none}}
+
+.crumbs{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center;
+  max-width:min(94vw,900px);padding:6px 10px;border-radius:999px;background:rgba(255,246,227,.92);border:2px solid #7a4a28;box-shadow:0 3px 0 #7a4a28,0 8px 16px rgba(40,30,10,.2)}
+.crumbs span{color:#a58a6c;font-weight:700}
+.crumbs button{appearance:none;border:0;background:none;font:700 .86rem "Nunito",sans-serif;color:var(--ink2);cursor:pointer;padding:3px 8px;border-radius:999px}
+.crumbs button:hover{background:var(--paper2)}
+.crumbs button.cur{background:var(--c,#b8863b);color:#fff}
+body.focus .title{opacity:0}
+body.focus .families{top:max(64px,calc(env(safe-area-inset-top) + 56px))}
+@media (max-width:700px){body.focus .families{top:max(92px,calc(env(safe-area-inset-top) + 84px))}.crumbs button{font-size:.78rem}}
+
+@media (max-width:700px){
+  .crumbs{flex-wrap:nowrap;max-width:94vw}
+  .crumbs button{white-space:nowrap}
+  .crumbs > :nth-last-child(n+4){display:none}
+  .families{gap:5px;flex-wrap:nowrap}
+  .fam{padding:4px 9px 4px 7px;font-size:.74rem;gap:5px}
+  .fam small{display:none}.fam i{width:11px;height:11px}
+  .card{max-height:40vh;overflow:auto;bottom:112px;padding-top:16px}
+  .hint{display:none}.chips{max-height:64px;margin-bottom:8px}
+  body.focus .stats{display:none}
+  .toolbar{gap:6px}.search input{width:min(190px,44vw)}
+}

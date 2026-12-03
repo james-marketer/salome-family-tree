@@ -20,8 +20,8 @@ const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14
 const FAM_COL = ['#d9694a', '#5b9f47', '#e0a526', '#3f8fbd'];
 const ROOT_COL = '#b8863b';
 const SIZE = g => ({ R: [46, 40, 34, 30, 27, 25, 24][Math.min(g, 7) - 1] });
-const FS = g => [21, 19, 17, 15.5, 14.5, 13.5, 13][Math.min(g, 7) - 1];
-const YSTEP = 270, Y0 = 190, STAG = 165;
+const FS = g => [22, 20, 18, 16.5, 15.5, 14.5, 14][Math.min(g, 7) - 1];
+const YSTEP = 280, Y0 = 190, STAG = 0;
 
 const all = [];
 let rootNode;
@@ -48,16 +48,7 @@ let rootNode;
     n.fam = n.gen === 1 ? -1 : (n.gen === 2 ? p.children.indexOf(n) : p.fam);
     n.col = n.fam < 0 ? ROOT_COL : FAM_COL[n.fam % 4];
     const s = SIZE(n.gen); n.R = s.R; n.rs = s.R * .72;
-    n.lw = 2 * n.R + 52; n.slw = 2 * n.rs + 44;
-    // x offsets from the anchor (the bridge between the couple)
-    if (n.spouses.length) {
-      const d1 = n.lw / 2 + n.slw / 2 + 10;
-      n.offs = [-d1 / 2, d1 / 2];
-      if (n.spouses.length > 1) n.offs.push(d1 / 2 + n.slw + 8);
-      const left = d1 / 2 + n.lw / 2, right = n.offs[n.offs.length - 1] + n.slw / 2;
-      n.ext = [left, right];
-    } else { n.offs = [0]; n.ext = [n.lw / 2, n.lw / 2]; }
-    n.w = Math.max(n.ext[0], n.ext[1]) * 2 + 10;
+    n.lw = 2 * n.R + 70; n.slw = n.lw; n.offs = [0]; n.ext = [n.lw / 2, n.lw / 2]; n.w = n.lw + 12; n.dim = 1; n.dimT = 1;
     n.people = 1 + n.spouses.length;
   }
   for (let i = all.length - 1; i >= 0; i--) { const n = all[i]; n.total = n.people + n.children.reduce((a, c) => a + c.total, 0); n.desc = n.total - n.people; }
@@ -91,7 +82,7 @@ function relayout() {
   rootNode.tv = true;
   for (const n of all) if (n.tv && n.expanded) for (const c of n.children) c.tv = true;
   const sw = new Map();
-  const stag = n => n.expanded && n.children.length >= 7;
+  const stag = n => false;
   const width = n => {
     let s = 0;
     if (n.expanded) { const st = stag(n); for (const c of n.children) { const wc = width(c); const own = (st && !c.expanded) ? c.w * .58 : wc; sw.set(c, own); s += own; } }
@@ -106,7 +97,7 @@ function relayout() {
     let x = cx - tot / 2; const st = stag(n);
     n.children.forEach((c, i) => { place(c, x + sw.get(c) / 2, y + YSTEP + (st && i % 2 ? STAG : 0)); x += sw.get(c); });
   };
-  place(rootNode, 0, Y0);
+  place(rootNode, 0, Y0); updateFocus();
 }
 const FAN_R0 = 700, FAN_RS = 1200, FAN_SQ = .62;
 function fanLayout() {
@@ -123,6 +114,23 @@ function fanLayout() {
     for (const c of n.children) { const w = (a1 - a0) * leaves.get(c) / tot; place(c, s, s + w); s += w; }
   };
   place(rootNode, A0, A0 + SPAN);
+}
+function updateFocus() {
+  const path = new Set(); if (sel && !fullMode) for (let p = sel.n; p; p = p.parent) path.add(p);
+  for (const n of all) n.dimT = (fullMode || !sel || path.has(n) || n.parent === sel.n) ? 1 : .5;
+  renderCrumbs();
+}
+function renderCrumbs() {
+  const box = $('#crumbs'); document.body.classList.toggle('focus', !!sel || fullMode);
+  if (!sel || fullMode) { box.hidden = true; return; }
+  const path = []; for (let p = sel.n; p; p = p.parent) path.unshift(p);
+  box.innerHTML = ''; box.hidden = false;
+  path.forEach((n, i) => {
+    if (i) { const sep = document.createElement('span'); sep.textContent = '›'; box.appendChild(sep); }
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = n.gen === 1 ? 'Salome & Cayetano' : n.name.split(' ').slice(0, 2).join(' ');
+    b.style.setProperty('--c', n.col); if (i === path.length - 1) b.className = 'cur';
+    b.onclick = () => n.gen === 1 ? goHome() : reveal(n); box.appendChild(b);
+  });
 }
 function collapse(n) { n.expanded = false; for (const c of n.children) collapse(c); }
 function expandAll(n) { if (n.children.length) { n.expanded = true; n.children.forEach(expandAll); } }
@@ -144,9 +152,10 @@ function bounds(nodes, pad = 0) {
   }
   return { a: a - pad, b: b - pad, c: c + pad, d: d + pad };
 }
+const cardOpenM = () => !$('#card').hidden;
 function fit(bx, { maxZ = 1.15, minZ = .008, snap = false } = {}) {
   const cardOpen = !$('#card').hidden && W > 700;
-  const padT = W < 700 ? 150 : 190, padB = W < 700 ? 130 : 96, padL = 20, padR = cardOpen ? 372 : 20;
+  const padT = (sel || fullMode) ? (W < 700 ? 120 : 118) : (W < 700 ? 150 : 190), padB = (W < 700 ? (cardOpenM() ? H * .5 : 130) : 96), padL = 20, padR = cardOpen ? 372 : 20;
   const bw = Math.max(bx.c - bx.a, 200), bh = Math.max(bx.d - bx.b, 200);
   const z = clamp(Math.min((W - padL - padR) / bw, (H - padT - padB) / bh), minZ, maxZ);
   const ucx = (padL + W - padR) / 2, ucy = (padT + H - padB) / 2;
@@ -156,7 +165,7 @@ function fit(bx, { maxZ = 1.15, minZ = .008, snap = false } = {}) {
 function heroView(snap) {
   const kids = rootNode.children;
   const b = bounds([rootNode, ...kids]);
-  b.b = -1010; b.a = Math.min(b.a, -820); b.c = Math.max(b.c, 820);
+  b.b = -900; b.a = Math.min(b.a, -700); b.c = Math.max(b.c, 700);
   fit(b, { maxZ: .8, snap });
 }
 function focusView(n, snap) {
@@ -188,7 +197,7 @@ function toggle(n) {
   focusView(n.expanded ? n : (n.parent || n));
 }
 function select(n, who = 0, { fly = true } = {}) {
-  sel = { n, who };
+  sel = { n, who }; updateFocus();
   updateFamPills(); showCard();
   if (fullMode) { if (fly) { const z = Math.max(tcam.z, .7); tcam.x = n.tx; tcam.y = n.ty + 40; tcam.z = Math.min(z, 1.1); } }
   $('#title').classList.add('dim');
@@ -202,7 +211,7 @@ function reveal(n) {
 }
 function goHome() {
   if (fullMode) exitFull(true);
-  collapse(rootNode); rootNode.expanded = true; sel = null; hideCard(); relayout(); heroView(); updateFamPills();
+  collapse(rootNode); rootNode.expanded = true; sel = null; updateFocus(); hideCard(); relayout(); heroView(); updateFamPills();
   $('#title').classList.remove('dim'); $('#sub').textContent = 'Tap a root to watch it grow';
 }
 function enterFull() {
@@ -263,7 +272,7 @@ function showCard() {
   $('#file').value = '';
 }
 function hideCard() { card.hidden = true; }
-$('#cardClose').onclick = () => { sel = null; hideCard(); updateFamPills(); };
+$('#cardClose').onclick = () => { sel = null; hideCard(); updateFamPills(); updateFocus(); };
 $('#file').onchange = ev => {
   const f = ev.target.files[0]; if (!f || !sel) return;
   const e = entityOf(sel); const url = URL.createObjectURL(f); const im = new Image();
@@ -378,8 +387,8 @@ function drawGround(x0, x1, yTop, yBot) {
       const by = 150 + k * 230; if (by < yTop - 40 || by > yBot + 40) continue;
       ctx.beginPath();
       for (let x = x0; x <= x1 + st; x += st) { const y = by + 22 * Math.sin(x * .0031 + k * 1.7) + 12 * Math.sin(x * .011 + k); x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-      ctx.strokeStyle = 'rgba(50,28,14,.22)'; ctx.lineWidth = 5; ctx.stroke();
-      ctx.translate(0, 7); ctx.strokeStyle = 'rgba(230,180,120,.09)'; ctx.lineWidth = 3; ctx.stroke(); ctx.translate(0, -7);
+      ctx.strokeStyle = 'rgba(50,28,14,.12)'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.translate(0, 7); ctx.strokeStyle = 'rgba(230,180,120,.05)'; ctx.lineWidth = 3; ctx.stroke(); ctx.translate(0, -7);
     }
   }
   // rocks, pebbles, worms by cell
@@ -388,10 +397,10 @@ function drawGround(x0, x1, yTop, yBot) {
   const detail = cells < 160, mid = cells < 900;
   const RC = [['#b9ae9c', '#8b8071', '#6c6154'], ['#c4b59b', '#9a8a70', '#75684f'], ['#a7a39a', '#7b776e', '#5b5851'], ['#c6a98a', '#977a5c', '#6f5640']];
   for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) {
-    const n = h2(cx, cy, 3) < .55 ? 1 : 0, m = h2(cx, cy, 4) < .25 ? 1 : 0;
+    const n = h2(cx, cy, 3) < .3 ? 1 : 0, m = h2(cx, cy, 4) < .08 ? 1 : 0;
     for (let k = 0; k < n + m; k++) {
       const rx = (cx + .1 + h2(cx, cy, 10 + k) * .8) * C, ry = Math.max(70, (cy + .1 + h2(cx, cy, 20 + k) * .8) * C);
-      const size = 14 + h2(cx, cy, 30 + k) * 52; if (!mid && size < 40) continue;
+      const size = 12 + h2(cx, cy, 30 + k) * 38; if (!mid && size < 34) continue;
       const pal = RC[(h2(cx, cy, 40 + k) * 4) | 0], sides = 9;
       ctx.beginPath();
       for (let i = 0; i < sides; i++) { const a = i / sides * TAU, r = size * (.78 + h2(cx * 7 + i, cy, 50 + k) * .38); const px = rx + Math.cos(a) * r * 1.2, py = ry + Math.sin(a) * r * .8; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
@@ -400,16 +409,16 @@ function drawGround(x0, x1, yTop, yBot) {
       if (detail && size > 30) { ctx.strokeStyle = pal[2]; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(rx - size * .3, ry + size * .1); ctx.lineTo(rx + size * .1, ry + size * .35); ctx.moveTo(rx + size * .2, ry - size * .1); ctx.lineTo(rx + size * .5, ry + size * .12); ctx.stroke(); }
     }
     if (detail) {
-      for (let k = 0; k < 7; k++) { // pebbles & grit
+      for (let k = 0; k < 3; k++) { // pebbles & grit
         const px = (cx + h2(cx, cy, 60 + k)) * C, py = Math.max(60, (cy + h2(cx, cy, 70 + k)) * C), r = 2 + h2(cx, cy, 80 + k) * 5;
         ctx.fillStyle = h2(cx, cy, 90 + k) < .5 ? 'rgba(210,180,140,.55)' : 'rgba(40,22,10,.4)'; ctx.beginPath(); ctx.ellipse(px, py, r * 1.3, r, 0, 0, TAU); ctx.fill();
       }
-      if (h2(cx, cy, 5) < .18) { // earthworm
+      if (h2(cx, cy, 5) < .04) { // earthworm
         const wx = (cx + .2 + h2(cx, cy, 6) * .6) * C, wy = Math.max(90, (cy + .3 + h2(cx, cy, 7) * .5) * C);
         ctx.beginPath(); ctx.moveTo(wx, wy); ctx.bezierCurveTo(wx + 14, wy - 20, wx + 30, wy + 14, wx + 46, wy - 6); ctx.bezierCurveTo(wx + 56, wy - 14, wx + 64, wy + 2, wx + 76, wy - 4);
         ctx.strokeStyle = '#d98a86'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.stroke(); ctx.strokeStyle = 'rgba(255,200,190,.5)'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineCap = 'butt';
       }
-      if (h2(cx, cy, 8) < .1) { // buried acorn
+      if (h2(cx, cy, 8) < .02) { // buried acorn
         const ax = (cx + .5) * C, ay = Math.max(110, (cy + .5) * C);
         ctx.fillStyle = '#b97a3c'; ctx.beginPath(); ctx.ellipse(ax, ay + 4, 9, 12, .4, 0, TAU); ctx.fill(); ctx.fillStyle = '#7a4a28'; ctx.beginPath(); ctx.ellipse(ax - 1, ay - 6, 11, 6, .4, 0, TAU); ctx.fill();
       }
@@ -563,7 +572,7 @@ function drawLeaves() {
 }
 
 /* ───────── roots (edges) ───────── */
-const RW = g => [34, 22, 14, 9.5, 7, 5.5, 4.5][Math.min(g, 7) - 1];
+const RW = g => [34, 24, 16, 11, 8, 6.5, 5.5][Math.min(g, 7) - 1];
 const lineCache = new Map();
 function wrap(text, font, maxW) {
   const key = font + '|' + maxW + '|' + text; let r = lineCache.get(key); if (r) return r;
@@ -572,12 +581,46 @@ function wrap(text, font, maxW) {
   if (cur) lines.push(cur);
   r = { lines, w: Math.max(...lines.map(l => ctx.measureText(l).width)) }; lineCache.set(key, r); return r;
 }
+function busPath(px, py, cx, cy, by) {
+  const dx = cx - px, pts = [[px, py]];
+  if (Math.abs(dx) < 6) { pts.push([px, by], [cx, cy]); return pts; }
+  const dir = Math.sign(dx), r = Math.max(1, Math.min(30, Math.abs(dx) / 2 - 1, (by - py) * .5, (cy - by) * .6));
+  pts.push([px, by - r]);
+  for (let k = 1; k <= 6; k++) { const a = k / 6 * Math.PI / 2; pts.push([px + dir * r - dir * r * Math.cos(a), by - r + r * Math.sin(a)]); }
+  pts.push([cx - dir * r, by]);
+  for (let k = 1; k <= 6; k++) { const a = k / 6 * Math.PI / 2; pts.push([cx - dir * r + dir * r * Math.sin(a), by + r - r * Math.cos(a)]); }
+  pts.push([cx, cy]); return pts;
+}
+function addTrunc(pts, p) {
+  let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+  let rem = L * p; ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) { if (rem >= seg[i - 1]) { ctx.lineTo(pts[i][0], pts[i][1]); rem -= seg[i - 1]; } else { const t = seg[i - 1] ? rem / seg[i - 1] : 0; ctx.lineTo(lerp(pts[i - 1][0], pts[i][0], t), lerp(pts[i - 1][1], pts[i][1], t)); break; } }
+}
+function drawBuses() {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const par of all) {
+    if (par.g <= 0) continue;
+    const kids = par.children.filter(c => c.g > .001); if (!kids.length) continue;
+    const dyAvg = Math.max(60, kids.reduce((a, c) => a + c.y, 0) / kids.length - par.y), by = par.y + dyAvg * .7;
+    const paths = kids.map(c => ({ p: easeOut(clamp(c.g, 0, 1)), pts: busPath(par.x, par.y, c.x, c.y, by) }));
+    const wk = RW(kids[0].gen), ws = (RW(par.gen) + wk) / 2, alpha = Math.max(...kids.map(c => c.dim));
+    const pmax = Math.max(...paths.map(q => q.p));
+    ctx.globalAlpha = alpha;
+    const pass = (stemW, barW, col, off) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(stemW, 1.2 / cam.z); ctx.beginPath(); addTrunc([[par.x, par.y], [par.x, by]], Math.min(1, pmax * 1.6)); ctx.stroke();
+      ctx.lineWidth = Math.max(barW, 1.2 / cam.z); ctx.beginPath(); for (const q of paths) addTrunc(q.pts, q.p); ctx.stroke();
+    };
+    pass(ws + 4, wk + 4, '#5a3820'); pass(ws, wk, par.gen <= 2 ? '#8a5a37' : '#976541'); if (cam.z > .12) pass(ws * .3, wk * .3, 'rgba(255,226,182,.3)');
+  }
+  ctx.globalAlpha = 1; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+}
 function drawEdge(par, ch) {
   const p = easeOut(clamp(ch.g, 0, 1)); if (p <= .001) return;
   const px = par.x, py = par.y, cx = ch.x, cy = ch.y, dist = Math.max(Math.hypot(cx - px, cy - py), 40);
   const pm = Math.hypot(par.dx, par.dy) || 1, cm = Math.hypot(ch.dx, ch.dy) || 1, f1 = dist * (fullK > .5 ? .42 : .38), f2 = dist * (fullK > .5 ? .42 : .45);
   const x1 = px + par.dx / pm * f1, y1 = py + par.dy / pm * f1, x2 = cx - ch.dx / cm * f2, y2 = cy - ch.dy / cm * f2;
-  const seed = ch.id * 7 + 3, amp = (8 + h2(seed, 1) * 10) * Math.min(2.6, dist / 270), ph = h2(seed, 2) * 6;
+  const seed = ch.id * 7 + 3, amp = 0, ph = h2(seed, 2) * 6;
   const N = cam.z < .08 ? 8 : 16, L = [], Rr = [], pts = [];
   const w0 = RW(par.gen), w1 = RW(ch.gen), minW = 1.1 / cam.z;
   for (let k = 0; k <= N; k++) {
@@ -597,7 +640,7 @@ function drawEdge(par, ch) {
   // highlight along the top-left edge
   if (cam.z > .08) { ctx.beginPath(); ctx.moveTo(L[0][0] * .6 + pts[0][0] * .4, L[0][1]); for (let k = 1; k <= N; k++) ctx.lineTo(L[k][0] * .55 + pts[k][0] * .45, L[k][1] * .55 + pts[k][1] * .45); ctx.strokeStyle = 'rgba(255,225,180,.3)'; ctx.lineWidth = Math.max(1, lerp(w0, w1, .5) * .22); ctx.stroke(); }
   // rootlets
-  if (cam.z > .16) {
+  if (false) {
     ctx.strokeStyle = 'rgba(95,60,32,.85)'; ctx.lineCap = 'round';
     const hairs = ch.gen <= 3 ? 6 : 4;
     for (let i = 0; i < hairs; i++) {
@@ -666,30 +709,32 @@ function drawFanNode(n, sc) {
   }
   ctx.restore();
 }
+function drawCard(x, y, n, fs, hit) {
+  const maxW = n.lw - 12, f1 = `700 ${fs}px Fraunces, Georgia, serif`, f2 = `italic 600 ${fs * .84}px Fraunces, Georgia, serif`;
+  const a = wrap(n.name + (n.deceased ? ' †' : ''), f1, maxW), lh = fs * 1.18;
+  const spT = n.spouses.length ? '& ' + n.spouses.map(s => s.name + (s.deceased ? ' †' : '')).join(' & ') : '';
+  const b = spT ? wrap(spT, f2, maxW) : null, lh2 = fs * .84 * 1.2;
+  const tw = Math.max(a.w, b ? b.w : 0) + 20, th = a.lines.length * lh + (b ? b.lines.length * lh2 + 7 : 0) + 11;
+  roundRect(x - tw / 2, y, tw, th, 10); ctx.fillStyle = 'rgba(255,248,232,.97)'; ctx.fill(); ctx.strokeStyle = n.col; ctx.lineWidth = 2; ctx.stroke();
+  ctx.textAlign = 'center'; ctx.fillStyle = '#4b2e1a'; ctx.font = f1;
+  a.lines.forEach((l, i) => ctx.fillText(l, x, y + 6 + fs * .88 + i * lh));
+  if (b) {
+    const sy = y + 6 + a.lines.length * lh + 1; ctx.strokeStyle = 'rgba(120,80,40,.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - tw * .3, sy); ctx.lineTo(x + tw * .3, sy); ctx.stroke();
+    ctx.fillStyle = '#7a5a3f'; ctx.font = f2; b.lines.forEach((l, i) => ctx.fillText(l, x, sy + 3 + fs * .84 * .9 + i * lh2));
+  }
+  hit({ x: x - tw / 2, y, w: tw, h: th });
+}
 function drawNode(n, ls) {
   const s = easeBack(clamp((n.g - .5) / .5, 0, 1)); if (n.g < .52 && n !== rootNode) return;
   const sc = n === rootNode ? 1 : s; if (sc <= .02) return;
   if (fullK > .5 && n !== rootNode) return drawFanNode(n, sc);
   const ax = n.x;
-  ctx.save(); ctx.translate(ax, n.y); ctx.scale(sc, sc); ctx.translate(-ax, -n.y);
-  const fs = Math.round(FS(n.gen) * ls * 10) / 10, showText = fs * cam.z > 5.2 && sc > .6;
-  const parts = [{ ent: n, x: ax + n.offs[0], r: n.R, lw: n.lw, who: 0 }, ...n.spouses.map((sp, i) => ({ ent: sp, x: ax + n.offs[i + 1], r: n.rs, lw: n.slw, who: i + 1 }))];
-  // bridge between the couple
-  if (n.spouses.length) {
-    ctx.strokeStyle = '#7a4a28'; ctx.lineWidth = Math.max(5, 9 * (n.R / 34)); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(parts[0].x, n.y); ctx.lineTo(parts[parts.length - 1].x, n.y); ctx.stroke();
-    ctx.strokeStyle = '#a97a4c'; ctx.lineWidth = Math.max(2, 4 * (n.R / 34)); ctx.stroke(); ctx.lineCap = 'butt';
-    if (cam.z > .12) { ctx.fillStyle = '#e8574f'; ctx.font = `${Math.round(n.R * .5)}px Nunito`; ctx.textAlign = 'center'; ctx.fillText('♥', ax, n.y + n.R * .17); }
-  }
-  for (const p of parts) {
-    const key = n.id + ':' + p.who, isSel = sel && sel.n === n && sel.who === p.who, isHov = hoverKey === key;
-    const badge = p.who === 0 && n.children.length && !n.expanded ? n.children.length : 0;
-    drawFaceCircle(p.x, n.y, p.r * (isHov ? 1.05 : 1), p.ent.slug, n.col, { selected: isSel, hover: isHov, deceased: p.ent.deceased, badge });
-    hits.push({ type: 'c', x: p.x, y: n.y, r: p.r + 6, n, who: p.who, key, sc, ax, ay: n.y });
-    if (showText) {
-      const font = `${p.who === 0 ? 700 : 600} ${p.who === 0 ? fs : fs * .88}px Fraunces, Georgia, serif`;
-      drawTag(p.x, n.y + p.r + 9, p.ent.name, font, p.lw - 6, p.who === 0 ? fs : fs * .88, p.who === 0, n.col, r => hits.push({ type: 'r', ...r, n, who: p.who, key, sc, ax, ay: n.y }));
-    }
-  }
+  ctx.save(); ctx.globalAlpha = n.dim; ctx.translate(ax, n.y); ctx.scale(sc, sc); ctx.translate(-ax, -n.y);
+  const fs = FS(n.gen) * Math.min(1.35, ls), showText = fs * cam.z > 5.2 && sc > .6;
+  const key = n.id + ':0', isSel = sel && sel.n === n, isHov = hoverKey === key, badge = n.children.length && !n.expanded ? n.children.length : 0;
+  drawFaceCircle(ax, n.y, n.R * (isHov ? 1.05 : 1), n.slug, n.col, { selected: isSel, hover: isHov, deceased: n.deceased, badge });
+  hits.push({ type: 'c', x: ax, y: n.y, r: n.R + 6, n, who: 0, key, sc, ax, ay: n.y });
+  if (showText) drawCard(ax, n.y + n.R + 10, n, fs, r => hits.push({ type: 'r', ...r, n, who: 0, key, sc, ax, ay: n.y }));
   ctx.restore();
 }
 
@@ -715,6 +760,7 @@ function frame(now) {
       if (p) { n.x += (p.x - n.x) * kp * .8; n.y += (p.y - n.y) * kp * .8; }
     } else if (p) { n.x = p.x; n.y = p.y; }
   }
+  for (const n of all) n.dim += (n.dimT - n.dim) * kp;
   fullK += ((fullMode ? 1 : 0) - fullK) * (1 - Math.exp(-dt * 3));
   updateLeaves(dt, T);
 
@@ -729,8 +775,8 @@ function frame(now) {
   drawGround(x0, x1, yTop, yBot);
   if (yTop < 60) { drawMeadowDetails(x0, x1); drawTree(T); drawSign(); }
   // roots
-  const ls = clamp(.62 / cam.z, 1, 2.1);
-  for (const n of all) if (n.parent && n.g > 0 && (n.parent.g > 0 || !n.parent.parent)) drawEdge(n.parent, n);
+  const ls = clamp(.5 / cam.z, 1, 1.35);
+  if (fullK < .04) drawBuses(); else for (const n of all) if (n.parent && n.g > 0 && (n.parent.g > 0 || !n.parent.parent)) drawEdge(n.parent, n);
   // trunk base → root couple
   if (rootNode) {
     ctx.fillStyle = '#7a4a28'; const r = rootNode;
@@ -794,7 +840,11 @@ cv.addEventListener('wheel', e => {
 }, { passive: false });
 function onTap(x, y) {
   const h = hitTest(x, y);
-  if (!h) { return; }
+  if (!h) {
+    const [wx, wy] = toWorld(x, y);
+    if (Math.abs(wx) < 560 && wy < 20 && wy > -1000) { for (let i = 0; i < 28; i++) { spawnLeaf(false); const l = leaves[leaves.length - 1]; l.x = (Math.random() - .5) * 900; l.y = -430 - Math.random() * 380; } if (sel || fullMode) goHome(); }
+    return;
+  }
   if (h.who === 0) { select(h.n, 0, { fly: false }); toggle(h.n); } else select(h.n, h.who, { fly: false });
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (!card.hidden) { sel = null; hideCard(); updateFamPills(); } else if (fullMode) exitFull(false); else goHome(); } });
@@ -812,5 +862,6 @@ function openHash() {
   const n = all.find(x => x.slug === h || slugify(x.name).startsWith(h + '-')); if (n) { reveal(n); Object.assign(cam, tcam); }
 }
 openHash(); addEventListener('hashchange', openHash);
+if (/snap/.test(location.search)) { for (const n of all) { if (n.tv) { n.g = 1; n.x = n.tx; n.y = n.ty; n.dx = n.tdx; n.dy = n.tdy; } n.dim = n.dimT; } fullK = fullMode ? 1 : 0; Object.assign(cam, tcam); }
 window.__tree = { all, select, reveal, enterFull, exitFull, goHome, cam, get fullMode() { return fullMode; } };
 })();
